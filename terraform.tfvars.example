@@ -1,0 +1,95 @@
+# Copy to terraform.tfvars and replace these values.
+# Set CLOUDFLARE_API_TOKEN through your environment or secret manager.
+account_id = "00000000000000000000000000000000"
+team_name = "replace-with-unique-team-name"
+enrollment_emails = ["operator@example.com"]
+# Optional: allow every address in a domain. Anyone who can log in with a matching
+# address via an enabled IdP (including OTP) can enroll; prefer explicit emails.
+enrollment_email_domains = []
+
+config = {
+  # Demo: production=false, enable_otp=true.
+  # Production starting point: production=true, enable_otp=false.
+  # Production still needs enterprise identity/posture, real DLP and acceptance tests.
+  production = false
+  enable_cloudflare_idp = true
+  enable_otp = true
+  additional_idp_ids = [] # Manually integrate enterprise IdPs first.
+
+  # Requires corresponding account entitlements.
+  enable_dlp = true
+  enable_rbi = true
+  enable_dex = true
+  dlp_demo_marker = true # Synthetic only; not PII/PCI protection.
+  dlp_profile_ids = []   # Add approved, enabled profiles for real protection.
+
+  block_domains = ["blocked.example.com"]
+  block_ips = []
+  isolation_domains = ["example.com"]
+  tls_bypass_hosts = []  # Exact hostnames only; bypass defeats HTTP inspection.
+  aup_categories = []
+  http_aup_categories = null # null = same as aup_categories
+  domain_exceptions = [] # Trusted domains: DNS allow after threat/curated blocks; HTTP AUP exclusions.
+  dns_security_categories = null # null = same as security_categories
+  blocked_app_ids = []       # HTTP only, e.g. [1199, 1340] = ChatGPT, Google Gemini
+  blocked_countries = []     # ISO codes, e.g. ["KP", "RU"]
+  blocked_tld_regexes = []   # e.g. ["[.](zip|mobi)$"]
+  phishing_domain_regex = "" # e.g. ".*okta.*|.*sso.*"; add your own domains to domain_exceptions
+  private_dns_ips = []
+  additional_private_cidrs = [] # Include publicly numbered internal destinations.
+  dlp_exempt_domains = []
+
+  # Empty creates and activates a new Gateway CA. Set an existing certificate
+  # UUID (it must be active/in use) to reuse it instead.
+  gateway_certificate_id = ""
+
+  # Cloudflare One Client posture checks (collected only; enforce via policies).
+  # Firewall: windows/mac. Disk encryption: windows/mac/linux (Linux /boot is
+  # usually unencrypted, so require-all fails there). Antivirus: Windows only.
+  posture_checks = {
+    firewall_platforms           = []
+    disk_encryption_platforms    = []
+    os_version_minimums          = {} # e.g. { windows = "10.0.19044", mac = "15.1.0" }
+    antivirus_update_window_days = null
+  }
+
+  # extra_dex_tests = { app_http = { kind = "http", host = "https://app.example.com/", description = "HTTP GET to the corporate app." } }
+  # block_page = { name = "Example Corp Secure Access", header_text = "This site is blocked by Example Corp security policy", footer_text = "Contact the IT Service Desk with the details below.", background_color = "#1f3a5f", logo_path = "https://example.com/logo.png" } # optional: mailto_address, mailto_subject
+  # access_login_design = { header_text = "Example Corp - sign in", footer_text = "Authorized users only.", background_color = "#1f3a5f", text_color = "#ffffff" }
+
+  # app_launcher = { bg_color = "#f5f7fa", footer_links = [{ name = "IT Service Desk", url = "https://servicedesk.example.com" }] } # requires access_login_design
+
+  # Optional HTTP controls (all off by default).
+  # do_not_inspect_apps    = true  # skip inspection for Cloudflare's Do Not Inspect app group
+  # block_unapproved_apps  = true  # App Library status Unapproved
+  # block_unsanctioned_ai  = true  # AI apps/category unless Approved
+  # block_unsanctioned_mcp = true  # MCP traffic except mcp_exceptions
+  # isolate_in_review_apps = true  # requires Browser Isolation
+  # isolation_categories   = [169, 177]
+  # sandbox_domains        = ["downloads.example.com"]  # requires enable_sandbox
+  # app_redirects = { chatgpt = { label = "ChatGPT", app_ids = [1199], target_uri = "https://gemini.google.com", slot = 1 } }
+  # dlp_policies  = { credit_card = { label = "CreditCard", slot = 1, entry_ids = ["<predefined entry id>"] } }
+  # Baseline rules that can be turned off: block_doh_hosts, block_external_dns, network_default_deny.
+  # network_default_action = "allow" # monitor the NET catch-all first, then switch to "block"
+  # web_tcp_ports          = [80, 443, 8080, 8443]
+  # system_service_ports   = { ntp = { protocol = "udp", ports = [123] } }
+  # allow_warp_endpoints / allow_rbi_traffic default to true
+
+  # Disabled until every placeholder has been replaced and reviewed.
+  enable_tenant_restrictions = false
+  google_tenant = "REPLACE_WITH_WORKSPACE_DOMAIN"
+  microsoft_tenant = "REPLACE_WITH_TENANT_DOMAIN"
+  microsoft_directory_id = "REPLACE_WITH_DIRECTORY_ID"
+
+  # services = {
+  #   private_https = {
+  #     users = "engineering" # Displayed as Engineering; not an authorization rule.
+  #     destinations = ["10.10.10.10/32"]
+  #     ports = [443]
+  #     protocol = "tcp"
+  #     identity = "identity.email == \"operator@example.com\""
+  #     slot = 1
+  #     description = "Approved application; owner and change ticket"
+  #   }
+  # }
+}

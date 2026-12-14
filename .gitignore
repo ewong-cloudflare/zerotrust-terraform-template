@@ -1,0 +1,9 @@
+.terraform/
+*.tfstate*
+*.tfplan
+*.auto.tfvars*
+terraform.tfvars
+imports_*.tf
+crash.log
+*.zip
+!cloudflare-one-terraform.zip
