@@ -154,6 +154,7 @@ Names follow <Source>-<DNS|NET|HTTP>-<Selector>-<Purpose>, using Allow/Block wor
 | isolation_categories, isolation_domains | All-HTTP-Domain-Isolate | Needs Browser Isolation |
 | dlp_policies | All-DLP-<Label>-Block + <Label>_<Confidence> profile | Predefined entry IDs are account-specific; look them up per account. Precedence 32000 + slot*100 |
 | posture_checks.require_warp / require_gateway | WARP / Gateway posture checks | |
+| posture_rule_groups | Access rule groups "Baseline", "Baseline + Encryption", "Baseline + Encryption + Gateway" | Baseline = OS version + firewall (+ antivirus on Windows). Groups contain device posture rules only (no Everyone or identity). Per-platform groups ("Baseline - Windows" etc.) include the OS version check and require the remaining checks for that OS; each tier group ORs the platform groups so Windows and macOS devices can both pass. Reference a tier with `{ group = { id = ... } }` in an Access policy (see output posture_rule_group_ids) |
 | block_doh_hosts, block_external_dns, network_default_deny | DoH, external DNS and catch-all deny | Default true; set false to remove |
 | enable_sandbox, sandbox_fallback_action, dlp_inspection_mode, av_notifications | Gateway settings | |
 | block_page | Gateway block page (customized_block_page) | The API requires name, header_text, footer_text, logo_path (https URL) and background_color. HTTP blocks inherit it (block_page = null per rule); DNS blocks set block_page_enabled. NET blocks only show client notifications |

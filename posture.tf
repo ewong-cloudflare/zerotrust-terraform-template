@@ -40,3 +40,56 @@ resource "cloudflare_zero_trust_device_posture_rule" "this" {
   match       = each.value.platform == null ? null : [{ platform = each.value.platform }]
   input       = each.value.input
 }
+
+locals {
+  posture_group_platforms = sort(distinct(compact([for k, v in local.posture_checks : v.platform if v.type != "disk_encryption"])))
+  posture_baseline_checks = {
+    for p in local.posture_group_platforms : p => [for k in ["os_version_${p}", "firewall_${p}", "antivirus_${p}"] : cloudflare_zero_trust_device_posture_rule.this[k].id if contains(keys(local.posture_checks), k)]
+  }
+  posture_encryption_checks = {
+    for p in local.posture_group_platforms : p => concat(local.posture_baseline_checks[p], [for k in ["disk_encryption_${p}"] : cloudflare_zero_trust_device_posture_rule.this[k].id if contains(keys(local.posture_checks), k)])
+  }
+  posture_platform_groups = var.config.posture_rule_groups ? merge(
+    { for p in local.posture_group_platforms : "baseline_${p}" => {
+      name    = "Baseline - ${local.posture_platform_names[p]}"
+      require = local.posture_baseline_checks[p]
+    } },
+    { for p in local.posture_group_platforms : "baseline_encryption_${p}" => {
+      name    = "Baseline + Encryption - ${local.posture_platform_names[p]}"
+      require = local.posture_encryption_checks[p]
+    } },
+    var.config.posture_checks.require_gateway ? { for p in local.posture_group_platforms : "baseline_encryption_gateway_${p}" => {
+      name    = "Baseline + Encryption + Gateway - ${local.posture_platform_names[p]}"
+      require = concat(local.posture_encryption_checks[p], [cloudflare_zero_trust_device_posture_rule.this["gateway"].id])
+    } } : {}
+  ) : {}
+}
+
+resource "cloudflare_zero_trust_access_group" "posture_platform" {
+  for_each   = local.posture_platform_groups
+  account_id = var.account_id
+  name       = each.value.name
+  include    = [{ device_posture = { integration_uid = each.value.require[0] } }]
+  require    = length(each.value.require) > 1 ? [for id in slice(each.value.require, 1, length(each.value.require)) : { device_posture = { integration_uid = id } }] : null
+}
+
+resource "cloudflare_zero_trust_access_group" "posture_baseline" {
+  count      = var.config.posture_rule_groups ? 1 : 0
+  account_id = var.account_id
+  name       = "Baseline"
+  include    = [for p in local.posture_group_platforms : { group = { id = cloudflare_zero_trust_access_group.posture_platform["baseline_${p}"].id } }]
+}
+
+resource "cloudflare_zero_trust_access_group" "posture_baseline_encryption" {
+  count      = var.config.posture_rule_groups ? 1 : 0
+  account_id = var.account_id
+  name       = "Baseline + Encryption"
+  include    = [for p in local.posture_group_platforms : { group = { id = cloudflare_zero_trust_access_group.posture_platform["baseline_encryption_${p}"].id } }]
+}
+
+resource "cloudflare_zero_trust_access_group" "posture_baseline_encryption_gateway" {
+  count      = var.config.posture_rule_groups && var.config.posture_checks.require_gateway ? 1 : 0
+  account_id = var.account_id
+  name       = "Baseline + Encryption + Gateway"
+  include    = [for p in local.posture_group_platforms : { group = { id = cloudflare_zero_trust_access_group.posture_platform["baseline_encryption_gateway_${p}"].id } }]
+}

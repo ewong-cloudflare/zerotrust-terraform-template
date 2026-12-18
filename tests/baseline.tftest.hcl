@@ -108,6 +108,47 @@ run "posture_checks" {
     error_message = "DLP exemption list must exist when exemptions are configured."
   }
 }
+run "posture_rule_groups" {
+  command = plan
+  variables {
+    config = {
+      posture_rule_groups = true
+      posture_checks = {
+        firewall_platforms           = ["windows", "mac"]
+        disk_encryption_platforms    = ["windows", "mac"]
+        os_version_minimums          = { windows = "10.0.22000", mac = "15.1.0" }
+        antivirus_update_window_days = 14
+        require_gateway              = true
+      }
+    }
+  }
+  override_resource {
+    target          = cloudflare_zero_trust_device_posture_rule.this
+    override_during = plan
+    values          = { id = "00000000-0000-0000-0000-0000000000aa" }
+  }
+  override_resource {
+    target          = cloudflare_zero_trust_access_group.posture_platform
+    override_during = plan
+    values          = { id = "00000000-0000-0000-0000-0000000000bb" }
+  }
+  assert {
+    condition     = length(cloudflare_zero_trust_access_group.posture_platform) == 6 && length(cloudflare_zero_trust_access_group.posture_platform["baseline_encryption_gateway_windows"].require) == 4 && length(cloudflare_zero_trust_access_group.posture_platform["baseline_encryption_gateway_mac"].require) == 3 && cloudflare_zero_trust_access_group.posture_platform["baseline_encryption_gateway_mac"].name == "Baseline + Encryption + Gateway - macOS" && length(cloudflare_zero_trust_access_group.posture_platform["baseline_windows"].require) == 2 && length(cloudflare_zero_trust_access_group.posture_platform["baseline_mac"].require) == 1 && length(cloudflare_zero_trust_access_group.posture_platform["baseline_encryption_windows"].require) == 3 && length(cloudflare_zero_trust_access_group.posture_platform["baseline_encryption_mac"].require) == 2
+    error_message = "Platform groups must require OS version + firewall (+ antivirus on Windows), plus disk encryption for the encryption tier."
+  }
+  assert {
+    condition     = cloudflare_zero_trust_access_group.posture_baseline[0].name == "Baseline" && length(cloudflare_zero_trust_access_group.posture_baseline[0].include) == 2 && cloudflare_zero_trust_access_group.posture_baseline_encryption[0].name == "Baseline + Encryption" && cloudflare_zero_trust_access_group.posture_baseline_encryption_gateway[0].name == "Baseline + Encryption + Gateway" && length(cloudflare_zero_trust_access_group.posture_baseline_encryption_gateway[0].include) == 2 && cloudflare_zero_trust_access_group.posture_baseline_encryption_gateway[0].require == null
+    error_message = "Tier groups must OR the platform groups; the Gateway tier must also require the Gateway check."
+  }
+  assert {
+    condition     = alltrue([for g in values(cloudflare_zero_trust_access_group.posture_platform) : length(g.include) == 1 && g.include[0].device_posture != null && g.include[0].everyone == null])
+    error_message = "Posture rule groups must contain only device posture rules (no Everyone or identity)."
+  }
+  assert {
+    condition     = !contains(keys(cloudflare_zero_trust_device_posture_rule.this), "warp")
+    error_message = "WARP posture check is opt-in."
+  }
+}
 run "sop_optional_blocks" {
   command = plan
   override_resource {

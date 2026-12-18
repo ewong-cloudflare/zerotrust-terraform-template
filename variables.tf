@@ -68,6 +68,7 @@ variable "config" {
     sandbox_fallback_action = optional(string, "allow")
     dlp_inspection_mode     = optional(string)
     av_notifications        = optional(bool, false)
+    posture_rule_groups     = optional(bool, false)
     extra_dex_tests = optional(map(object({
       kind        = string
       host        = string

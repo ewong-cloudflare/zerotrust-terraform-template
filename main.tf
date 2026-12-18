@@ -286,3 +286,11 @@ output "gateway_ca_certificate" { value = one(cloudflare_zero_trust_gateway_cert
 output "list_ids" { value = { for k, v in cloudflare_zero_trust_list.this : k => v.id } }
 output "dex_test_ids" { value = { for k, v in cloudflare_zero_trust_dex_test.this : k => v.id } }
 output "posture_rule_ids" { value = { for k, v in cloudflare_zero_trust_device_posture_rule.this : k => v.id } }
+output "posture_rule_group_ids" {
+  value = merge(
+    { for k, v in cloudflare_zero_trust_access_group.posture_platform : k => v.id },
+    { for v in cloudflare_zero_trust_access_group.posture_baseline : "baseline" => v.id },
+    { for v in cloudflare_zero_trust_access_group.posture_baseline_encryption : "baseline_encryption" => v.id },
+    { for v in cloudflare_zero_trust_access_group.posture_baseline_encryption_gateway : "baseline_encryption_gateway" => v.id }
+  )
+}
